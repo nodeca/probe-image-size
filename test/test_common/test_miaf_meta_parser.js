@@ -147,6 +147,26 @@ describe('MIAF meta parser', function () {
     }
   })
 
+  it('should skip iloc versions other than 0 at every chunk boundary', function () {
+    // Version 1, as written for tiled images: an item in the file, one in `idat`.
+    // Read with the version 0 layout, the first offset looks like an extent count.
+    const location = str2arr((
+      '\0\0\0\x30 iloc \x01\0\0\0 \x44\0 \0\x02' +
+      '  \0\xAA \0\0   \0\0 \0\x01 \0\0\x0C\xFC \0\0\0\x62' +
+      '  \0\x01 \0\x01 \0\0 \0\x01 \0\0\0\0 \0\0\0\x08'
+    ).replace(/ /g, ''))
+    const data = [0, 0, 0, 0, ...iinf_box, ...location, ...iprp_box]
+
+    for (let split = 0; split <= data.length; split++) {
+      const parser = new meta.Parser(data.length)
+      parser.push(data.slice(0, split))
+      parser.push(data.slice(split))
+
+      assert.strictEqual(parser.getStatus(), DONE)
+      assert.deepStrictEqual(parser.getResult(), { ...expected_result, exif_location: undefined })
+    }
+  })
+
   it('should handle zero-byte and 15-byte iloc fields', function () {
     const locations = [
       [str2arr(('\0\0\0\x16 iloc \0\0\0\0 \0\0 \0\x01 \0\xAA\0\0 \0\x01').replace(/ /g, '')),
