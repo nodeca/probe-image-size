@@ -218,6 +218,21 @@ describe('SVG', function () {
     )
   })
 
+  it('should use the viewBox for automatic dimensions', function () {
+    assert.deepStrictEqual(
+      parseSvgHeader('<svg width="auto" height="auto" viewBox="0 0 800 600">'),
+      { width: 800, height: 600, type: 'svg', mime: 'image/svg+xml', wUnits: 'px', hUnits: 'px' }
+    )
+    assert.deepStrictEqual(
+      parseSvgHeader('<svg width="2in" height="auto" viewBox="0 0 100 50">'),
+      { width: 2, height: 1, type: 'svg', mime: 'image/svg+xml', wUnits: 'in', hUnits: 'in' }
+    )
+    assert.deepStrictEqual(
+      parseSvgHeader('<svg width=" AUTO " height="10" viewBox="0 0 100 50">'),
+      { width: 20, height: 10, type: 'svg', mime: 'image/svg+xml', wUnits: 'px', hUnits: 'px' }
+    )
+  })
+
   it('single quotes (width/height)', function () {
     assert.deepStrictEqual(
       parseSvgHeader("<svg width='5in' height='4pt'></svg>"),
