@@ -111,7 +111,7 @@ See [Security notes](#security-notes) when working with untrusted input.
   url: ...,     // HTTP only, last url for the image in chain of redirects
                 // (if no redirects, same as src)
 
-  // optional, image orientation (from Exif), number from 1 to 8;
+  // optional, image orientation using Exif codes 1 to 8
   // you may wish to swap width and height if orientation is >= 5
   orientation: X,
 
@@ -121,9 +121,7 @@ See [Security notes](#security-notes) when working with untrusted input.
 ```
 
 Width and height in the output object represent image size *before* any transformations
-(orientation, cropping) are applied. Orientation is returned separately, which you may
-wish to apply afterwards depending on browser support (browsers
-[only support JPEG](https://zpl.fi/exif-orientation-in-different-formats/) orientation for now).
+(orientation, cropping) are applied. Orientation is returned separately when available.
 See [known issues](known_issues.md) for details.
 
 Returned errors can be extended with 2 fields:

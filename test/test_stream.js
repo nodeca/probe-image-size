@@ -6,7 +6,7 @@ const fs = require('fs')
 const path = require('path')
 const { describe, it } = require('node:test')
 const probe = require('../')
-const { Readable } = require('stream')
+const { PassThrough, Readable } = require('stream')
 
 
 function fixture (s) {
@@ -19,13 +19,16 @@ function fixture (s) {
 
 
 describe('probeStream', function () {
-  it('should return available dimensions at end of stream', async function () {
+  it('should return AVIF dimensions as soon as meta is complete', { timeout: 2000 }, async function () {
     const file = path.join(__dirname, 'fixtures', 'Exif5-1.5x.avif')
     const image = fs.readFileSync(file)
     const data = image.subarray(0, image.indexOf('mdat') - 4)
     const expected = { width: 192, height: 192, type: 'avif', mime: 'image/avif', wUnits: 'px', hUnits: 'px' }
 
-    assert.deepStrictEqual(await probe(Readable.from([data])), expected)
+    const stream = new PassThrough()
+    const result = probe(stream)
+    stream.write(data)
+    assert.deepStrictEqual(await result, expected)
   })
 
   it('should reject an incomplete image header', async function () {

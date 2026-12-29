@@ -27,7 +27,7 @@ const image = Buffer.from(str2arr((
   '  \0\0\0\x2D   iprp' +
   '    \0\0\0\x25 ipco' +
   '      \0\0\0\x14 ispe \0\0\0\0 \0\0\0\xC0 \0\0\0\x80' +
-  '      \0\0\0\x09 irot \x02' + // Orientation = 3 until overridden by EXIF.
+  '      \0\0\0\x09 irot \x02' + // Orientation = 3, deliberately different from EXIF.
   '\0\0\0\x2C     mdat' +
   '  \0\0\0\x06 Exif \0\0' +
   '  MM \0\x2A \0\0\0\x08 \0\x01' +
@@ -35,7 +35,7 @@ const image = Buffer.from(str2arr((
   '  \0\0\0\0'
 ).replace(/ /g, '')))
 
-const expected = { width: 192, height: 128, type: 'avif', mime: 'image/avif', wUnits: 'px', hUnits: 'px', orientation: 6 }
+const expected = { width: 192, height: 128, type: 'avif', mime: 'image/avif', wUnits: 'px', hUnits: 'px', orientation: 3 }
 
 
 describe('AVIF', function () {
@@ -70,7 +70,7 @@ describe('AVIF', function () {
   })
 
 
-  it('should detect AVIF orientation from Exif', function () {
+  it('should ignore EXIF orientation when there are no container transforms', function () {
     const file = path.join(__dirname, '..', 'fixtures', 'Exif5-1.5x.avif')
     const size = parse(fs.readFileSync(file))
 
@@ -80,77 +80,7 @@ describe('AVIF', function () {
       type: 'avif',
       mime: 'image/avif',
       wUnits: 'px',
-      hUnits: 'px',
-      orientation: 5
-    })
-  })
-
-
-  it('should finish before the end of a large EXIF item', function () {
-    const file = path.join(__dirname, '..', 'fixtures', 'Exif5-1.5x.avif')
-    const image = fs.readFileSync(file)
-    const data = Buffer.concat([image, Buffer.alloc(4096)])
-    const iloc_offset = data.indexOf('iloc') - 4
-    const iloc_end = iloc_offset + data.readUInt32BE(iloc_offset)
-    // EXIF is the last iloc entry in this fixture; its length occupies the last 4 bytes.
-    data.writeUInt32BE(0x40000000, iloc_end - 4)
-
-    const size = parse(data)
-
-    assert.deepStrictEqual(size, {
-      width: 192,
-      height: 192,
-      type: 'avif',
-      mime: 'image/avif',
-      wUnits: 'px',
-      hUnits: 'px',
-      orientation: 5
-    })
-  })
-
-
-  it('should read EXIF after ftyp and meta spanning multiple reads', function () {
-    const padding = Buffer.alloc(8192, 'zzzz')
-    const ftyp = Buffer.from(str2arr(('\0\0\0\0 ftyp avif \0\0\0\0 mif1').replace(/ /g, '')))
-    ftyp.writeUInt32BE(ftyp.length + padding.length, 0)
-
-    const meta = Buffer.from(str2arr((
-      '\0\0\0\0     meta \0\0\0\0' +
-      '  \0\0\0\x26   iinf \0\0\0\0 \0\x01' +
-      '    \0\0\0\x18 infe \0\0\0\0 \0\xAA\0\0 Exif \0\0\0\0' +
-      '  \0\0\0\x1E   iloc \0\0\0\0 \x44\0 \0\x01' +
-      '    \0\xAA \0\0 \0\x01 \0\0\0\0 \0\0\0\0' +
-      '  \0\0\0\x24   iprp' +
-      '    \0\0\0\x1C ipco' +
-      '      \0\0\0\x14 ispe \0\0\0\0 \0\0\0\xC0 \0\0\0\x80' +
-      '  \0\0\0\0     free'
-    ).replace(/ /g, '')))
-    meta.writeUInt32BE(meta.length + padding.length, 0)
-    meta.writeUInt32BE(8 + padding.length, meta.length - 8)
-
-    const mdat = Buffer.from(str2arr(('\0\0\0\0 mdat').replace(/ /g, '')))
-    const exif = Buffer.from(str2arr((
-      '\0\0\0\0' + // TIFF header offset within the EXIF item.
-      'MM \0\x2A \0\0\0\x08 \0\x01' +
-      '\x01\x12 \0\x03 \0\0\0\x01 \0\x06\0\0' + // Orientation = 6.
-      '\0\0\0\0'
-    ).replace(/ /g, '')))
-    mdat.writeUInt32BE(mdat.length + exif.length, 0)
-    const exif_offset = ftyp.length + padding.length + meta.length + padding.length + mdat.length
-    // The single iloc extent stores an absolute offset and a length.
-    meta.writeUInt32BE(exif_offset, meta.indexOf('iloc') + 18)
-    meta.writeUInt32BE(exif.length, meta.indexOf('iloc') + 22)
-
-    const size = parse(ftyp, padding, meta, padding, mdat, exif)
-
-    assert.deepStrictEqual(size, {
-      width: 192,
-      height: 128,
-      type: 'avif',
-      mime: 'image/avif',
-      wUnits: 'px',
-      hUnits: 'px',
-      orientation: 6
+      hUnits: 'px'
     })
   })
 
@@ -169,8 +99,7 @@ describe('AVIF', function () {
       variants: [
         { width: 700, height: 476 },
         { width: 700, height: 476 }
-      ],
-      orientation: 1
+      ]
     })
   })
 
@@ -242,90 +171,6 @@ describe('AVIF', function () {
     const size = parse(Buffer.from(buf))
 
     assert.strictEqual(size.orientation, 5)
-  })
-
-
-  it('minimal AVIF file + EXIF', function () {
-    // orientation=5 minimal exif from Exif5-1.5x file
-    const exif_data = Buffer.from((
-      '4d4d002a 00000008 00050112 00030000 00010005 0000011a 00050000' +
-      '00010000 004a011b 00050000 00010000 00520128 00030000 00010002' +
-      '00000213 00030000 00010001 00000000 00000000 00480000 00010000' +
-      '00480000 0001').replace(/ /g, ''), 'hex')
-
-    const buf = str2arr((
-      // first column is length of the box, indents show hierarchy
-      '\0\0\0\x14     ftyp avif \0\0\0\0 mif1' +
-      '\0\0\0\x72     meta \0\0\0\0 ' +
-      '  \0\0\0\x26   iinf \0\0\0\0 \0\x01' +
-      '    \0\0\0\x18 infe \0\0\0\0 \0\xAA\0\0 Exif \0\0\0\0' +
-      '  \0\0\0\x1C   iloc \0\0\0\0 \x22\x2F\0\x01 \0\xAA\0\0 \0\x46\0\x01 \0\x48\0\x62' +
-      '\0\0\0\x24     iprp ' +
-      '  \0\0\0\x1C   ipco ' +
-      '  \0\0\0\x14   ispe \0\0\0\0 \x01\x02\x03\x04 \x05\x06\x07\x08' +
-      '\0\0\0\0       mdat ' +
-      '               \0\0\0\x06 Exif \0\0'
-    ).replace(/ /g, ''))
-
-    const size = parse(Buffer.concat([Buffer.from(buf), exif_data]))
-
-    assert.strictEqual(size.orientation, 5)
-  })
-
-
-  it('coverage - sig offset more than exif length', function () {
-    // orientation=5 minimal exif from Exif5-1.5x file
-    const exif_data = Buffer.from((
-      '4d4d002a 00000008 00050112 00030000 00010005 0000011a 00050000' +
-      '00010000 004a011b 00050000 00010000 00520128 00030000 00010002' +
-      '00000213 00030000 00010001 00000000 00000000 00480000 00010000' +
-      '00480000 0001').replace(/ /g, ''), 'hex')
-
-    const buf = str2arr((
-      // first column is length of the box, indents show hierarchy
-      '\0\0\0\x14     ftyp avif \0\0\0\0 mif1' +
-      '\0\0\0\x72     meta \0\0\0\0 ' +
-      '  \0\0\0\x26   iinf \0\0\0\0 \0\x01' +
-      '    \0\0\0\x18 infe \0\0\0\0 \0\xAA\0\0 Exif \0\0\0\0' + //  vvv - bad data here
-      '  \0\0\0\x1C   iloc \0\0\0\0 \x22\x2F\0\x01 \0\xAA\0\0 \0\x46\0\x01 \0\x48\0\x02' +
-      '\0\0\0\x24     iprp ' +
-      '  \0\0\0\x1C   ipco ' +
-      '  \0\0\0\x14   ispe \0\0\0\0 \x01\x02\x03\x04 \x05\x06\x07\x08' +
-      '\0\0\0\0       mdat ' +
-      '               \0\0\0\x06 Exif \0\0'
-    ).replace(/ /g, ''))
-
-    const size = parse(Buffer.concat([Buffer.from(buf), exif_data]))
-
-    assert.strictEqual(size.orientation, undefined)
-  })
-
-
-  it('coverage - wrong infe, wrong ref index', function () {
-    // orientation=5 minimal exif from Exif5-1.5x file
-    const exif_data = Buffer.from((
-      '4d4d002a 00000008 00050112 00030000 00010005 0000011a 00050000' +
-      '00010000 004a011b 00050000 00010000 00520128 00030000 00010002' +
-      '00000213 00030000 00010001 00000000 00000000 00480000 00010000' +
-      '00480000 0001').replace(/ /g, ''), 'hex')
-
-    const buf = str2arr((
-      // first column is length of the box, indents show hierarchy
-      '\0\0\0\x14     ftyp avif \0\0\0\0 mif1' +
-      '\0\0\0\x72     meta \0\0\0\0 ' +
-      '  \0\0\0\x26   iinf \0\0\0\0 \0\x02' +
-      '    \0\0\0\x18 free \0\0\0\0 \0\0\0\0 \0\0\0\0 \0\0\0\0' +
-      '  \0\0\0\x1C   iloc \0\0\0\0 \x22\x2F\0\x01 \0\xAA\0\x01 \0\x46\0\x01 \0\x48\0\x62' +
-      '\0\0\0\x24     iprp ' +
-      '  \0\0\0\x1C   ipco ' +
-      '  \0\0\0\x14   ispe \0\0\0\0 \x01\x02\x03\x04 \x05\x06\x07\x08' +
-      '\0\0\0\0       mdat ' +
-      '               \0\0\0\x06 Exif \0\0'
-    ).replace(/ /g, ''))
-
-    const size = parse(Buffer.concat([Buffer.from(buf), exif_data]))
-
-    assert.strictEqual(size.orientation, undefined)
   })
 
 
@@ -531,13 +376,17 @@ describe('AVIF', function () {
   })
 
 
-  it('should handle every chunk boundary', function () {
+  it('should finish at the end of meta at every chunk boundary', function () {
     const data = new Uint8Array(image)
+    const meta_end = image.indexOf('mdat') - 4
 
     for (let split = 0; split <= data.length; split++) {
       const parser = new Parser()
       parser.push(data.subarray(0, split))
       parser.push(new Uint8Array(0))
+      assert.strictEqual(parser.getStatus(), split < meta_end ? NEED_MORE : DONE, 'split ' + split)
+      assert.deepStrictEqual(parser.getResult(), split < meta_end ? undefined : expected, 'split ' + split)
+
       parser.push(data.subarray(split))
       assert.strictEqual(parser.getStatus(), DONE, 'split ' + split)
       assert.deepStrictEqual(parser.getResult(), expected, 'split ' + split)
@@ -551,42 +400,6 @@ describe('AVIF', function () {
       chunk[0] = 0
     }
     assert.deepStrictEqual(parser.getResult(), expected)
-  })
-
-  it('should return completed metadata while waiting for EXIF', function () {
-    const meta_end = image.indexOf('mdat') - 4
-    const orientation_end = image.length - 4
-
-    for (let end = 0; end <= image.length; end++) {
-      const parser = new Parser()
-      parser.push(image.subarray(0, end))
-
-      if (end < meta_end) {
-        assert.strictEqual(parser.getResult(), undefined)
-      } else {
-        assert.deepStrictEqual(parser.getResult(), {
-          ...expected, orientation: end < orientation_end ? 3 : 6
-        }, 'end ' + end)
-      }
-      assert.strictEqual(parser.getStatus(), end < orientation_end ? NEED_MORE : DONE, 'end ' + end)
-
-      parser.push(image.subarray(end))
-      assert.strictEqual(parser.getStatus(), DONE)
-      assert.deepStrictEqual(parser.getResult(), expected)
-    }
-  })
-
-  it('should not read an orientation entry past the EXIF item boundary', function () {
-    // Four offset bytes, six prefix bytes, eight header bytes, two count bytes and a 12-byte entry.
-    for (const length of [31, 32]) {
-      const data = Buffer.from(image)
-      data.writeUInt32BE(length, data.indexOf('iloc') + 22)
-      const parser = new Parser()
-      parser.push(data)
-
-      assert.strictEqual(parser.getStatus(), DONE)
-      assert.deepStrictEqual(parser.getResult(), { ...expected, orientation: length === 32 ? 6 : 3 })
-    }
   })
 
   it('should skip a million empty boxes in one chunk without recursion', function () {
