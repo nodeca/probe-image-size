@@ -194,6 +194,25 @@ describe('AVIF', function () {
   })
 
 
+  it('should read tiled images with iloc version 1', function () {
+    for (const [name, type, mime] of [['tiled.avif', 'avif', 'image/avif'], ['tiled.heic', 'heic', 'image/heic']]) {
+      const file = path.join(__dirname, '..', 'fixtures', name)
+      const size = parse(fs.readFileSync(file))
+
+      assert.deepStrictEqual(size, {
+        width: 1024,
+        height: 768,
+        type,
+        mime,
+        wUnits: 'px',
+        hUnits: 'px',
+        variants: [{ width: 512, height: 512 }, { width: 1024, height: 768 }],
+        orientation: 1
+      }, name)
+    }
+  })
+
+
   it('minimal AVIF file', function () {
     const buf = str2arr((
       '\0\0\0\x14 ftyp avif \0\0\0\0 mif1' +
