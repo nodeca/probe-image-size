@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.6.0] - 2026-12-29
+### Changed
+- Ignore Exif orientation in AVIF, HEIC and HEIF images.
+  Only `irot` and `imir` determine `orientation`.
+- Publish to npm with provenance.
+
+### Fixed
+- Fixed a regression in 7.5.0 that prevented reading dimensions
+  of some tiled AVIF and HEIC images, #89.
+- Fixed incorrect orientation values for rotated AVIF, HEIC and HEIF images.
+
+
 ## [7.5.0] - 2026-10-26
 ### Security
 - Fixed possible high CPU/memory usage in JPEG, WebP, AVIF and SVG parsers.
@@ -248,6 +260,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First release.
 
 
+[7.6.0]: https://github.com/nodeca/probe-image-size/compare/7.5.0...7.6.0
 [7.5.0]: https://github.com/nodeca/probe-image-size/compare/7.4.0...7.5.0
 [7.4.0]: https://github.com/nodeca/probe-image-size/compare/7.3.0...7.4.0
 [7.3.0]: https://github.com/nodeca/probe-image-size/compare/7.2.3...7.3.0
