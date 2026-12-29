@@ -37,8 +37,7 @@
   ],
   "scripts": {
     "lint": "eslint .",
-    "test": "npm run lint && node --test",
-    "coverage": "c8 --include 'lib/**' --include 'index.js' --include 'http.js' --include 'stream.js' --include 'sync.js' -r text -r html -r lcov node --test"
+    "test": "npm run lint && c8 --exclude test -r text -r html -r lcov node --test"
   },
   "dependencies": {
     "lodash.merge": "^4.6.2",
