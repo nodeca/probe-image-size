@@ -213,18 +213,21 @@ describe('MIAF meta parser', function () {
   })
 
   it('should apply rotations and mirrors in file order', function () {
-    for (const [mirror_first, orientations] of [[true, [4, 7, 2, 5]], [false, [4, 5, 2, 7]]]) {
+    const data = Buffer.from([0, 0, 0, 0, ...iprp_box])
+    const first_offset = data.indexOf('imir')
+    const second_offset = data.indexOf('irot')
+
+    for (const [first, second, orientations] of [
+      ['irot', 'free', [1, 8, 3, 6]],
+      ['imir', 'irot', [4, 7, 2, 5]],
+      ['irot', 'imir', [4, 5, 2, 7]]
+    ]) {
+      data.write(first + '\0', first_offset)
+      data.write(second + '\0', second_offset)
+      const angle_offset = data.indexOf('irot') + 4
+
       for (let turns = 0; turns < 4; turns++) {
-        const data = Buffer.from([0, 0, 0, 0, ...iprp_box])
-        const mirror_offset = data.indexOf('imir') - 4
-        const rotation_offset = data.indexOf('irot') - 4
-        data[rotation_offset + 8] = turns
-        if (!mirror_first) {
-          data.write('irot', mirror_offset + 4)
-          data[mirror_offset + 8] = turns
-          data.write('imir', rotation_offset + 4)
-          data[rotation_offset + 8] = 0
-        }
+        data[angle_offset] = turns
         const parser = new meta.Parser(data.length)
         parser.push(data)
 
